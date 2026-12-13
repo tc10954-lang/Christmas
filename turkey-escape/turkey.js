@@ -178,3 +178,4 @@ renderer.setAnimationLoop(now => {
   if (running) update(dt, now / 1000);
   renderer.render(scene, camera);
 });
+
