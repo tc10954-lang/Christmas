@@ -57,7 +57,7 @@ const CHAT = [
   'Elves used to be lovely. Then someone cut their biscuit break.',
   'Hit one and it takes it personally. Leave it be and it goes for my house.',
   'The big ones are gingerbread. Do not ask where I got the dough.',
-  'Every third night, one of your mates turns up. Huge. I have no explanation.',
+  'Your mates keep turning up. Huge. I have no explanation.',
   'I have run this shop for 300 years. You are my first customer with mittens.'
 ];
 let menu = 'main', pick = 0, line = '', chat = 0;
