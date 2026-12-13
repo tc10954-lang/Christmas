@@ -1,5 +1,3 @@
-// EDIT ME: your mates. One turns up as a boss every fifth wave.
-const MATES = ['Semih', 'Saleh', 'Aurelian', 'Jay'];
 // home: hits the grotto takes. gap and wind: seconds between hits, and before the first
 const LEVELS = [
   {home: 7, speed: .8, dmg: .6, count: .7, price: .75, gap: 3.5, wind: 2.5, scoop: .9, brute: 3, boss: 8, heal: 75},
@@ -104,20 +102,21 @@ function spawn(kind) {
   if (kind === 'boss') {
     Object.assign(e, {hp: D.boss + wave, speed: 1.8, dmg: 30, coins: 150});
     mesh.scale.setScalar(2);
-    mesh.add(label(MATES[(wave / 3 - 1) % MATES.length], 2.9));
   }
   e.speed *= D.speed; e.dmg *= D.dmg;
+  if (kind === 'boss') makeMate(e);
   elves.push(e);
 }
 function nextWave() {
   mode = 'wave'; wave++; spawnIn = 2;
   toSpawn = Math.round((3 + wave * 2) * D.count);
-  if (wave % 3 === 0) spawn('boss');
+  if (BOSSES[wave]) spawn('boss');
 }
 function reset() {
   elves.forEach(e => scene.remove(e.mesh));
   balls.forEach(b => scene.remove(b.mesh));
   elves = []; balls = [];
+  clearExtras();
   hp = 100; homeHp = D.home; ammo = 15; wave = score = coins = scoop = cool = buddyIn = 0; over = false;
   lv = {}; resetShop();
   camera.position.set(0, 1.7, 0); camera.rotation.set(0, 0, 0);
@@ -220,10 +219,11 @@ function update(dt) {
     q.addScaledVector(b.v, dt);
     const e = elves.find(e => e.hp > 0 && Math.hypot(q.x - e.mesh.position.x, q.z - e.mesh.position.z) < .6 * e.mesh.scale.x + (lv.big || 0) * .1 && q.y > 0 && q.y < 2.6 * e.mesh.scale.y);
     if (e) {
-      b.done = true; sfx(250);
+      b.done = true;
       // Elves always take two hits. Packed snowballs only hurt the big ones more
       if (!b.volley.has(e)) e.hp -= !b.helper && e.coins > 15 ? 1 + (lv.big || 0) : 1;
       b.volley.add(e);
+      onHit(e, q);
       if (!b.helper && !e.angry) { e.angry = true; e.mesh.add(label('!', 3.3)); }
       if (e.hp <= 0) { score += e.coins * 10; coins += e.coins; scene.remove(e.mesh); }
     } else if (q.y < 0 || inWall(q.x, q.y, q.z, .1) || (q.y < 4 && inHouse(q.x, q.z, 0))) b.done = true;
@@ -278,6 +278,7 @@ renderer.setAnimationLoop(now => {
   last = now;
   if (playing) {
     update(dt);
+    if (mode !== 'shop') updateExtras(dt);
     $('hurt').style.opacity = Math.max(0, $('hurt').style.opacity - dt * 2);
     const a = flakes.attributes.position;
     for (let i = 0; i < a.count; i++) a.setY(i, (a.getY(i) - dt * 1.5 + 20) % 20);
