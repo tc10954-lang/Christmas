@@ -43,21 +43,21 @@ scene.add(nutmeg);
 
 // [key, name, base price, max level, description]
 const ITEMS = [
-  ['big', 'Packed snowballs', 60, 3, 'Bigger and harder. More damage.'],
+  ['big', 'Packed snowballs', 60, 3, 'Easier to hit with. Hurts brutes and bosses more.'],
   ['fast', 'Elbow grease', 50, 3, 'Throw faster.'],
   ['pockets', 'Deep pockets', 40, 3, 'Carry 5 more snowballs.'],
   ['mitts', 'Scoopy mitts', 40, 3, 'Scoop a bit quicker.'],
   ['boots', 'Snow boots', 50, 2, 'Run faster.'],
   ['triple', 'Three-finger throw', 200, 1, 'Three snowballs for the price of one.'],
   ['buddy', 'Snowman buddy', 150, 3, 'He guards the door and throws for you.'],
-  ['cocoa', 'Hot cocoa', 30, 99, 'Restores 50 of your health.'],
-  ['repair', 'Repair kit', 50, 99, 'Fixes 20% of the grotto.']
+  ['cocoa', 'Hot cocoa', 30, 99, 'Warms you up. Restores some health.'],
+  ['repair', 'Repair kit', 50, 99, 'Repairs one hit on the grotto.']
 ];
 const CHAT = [
   'Elves used to be lovely. Then someone cut their biscuit break.',
   'Hit one and it takes it personally. Leave it be and it goes for my house.',
   'The big ones are gingerbread. Do not ask where I got the dough.',
-  'Every fifth night, one of your mates turns up. Huge. I have no explanation.',
+  'Every third night, one of your mates turns up. Huge. I have no explanation.',
   'I have run this shop for 300 years. You are my first customer with mittens.'
 ];
 let menu = 'main', pick = 0, line = '', chat = 0;
@@ -72,7 +72,7 @@ function moveInside(x, z) {
     camera.position.set(0, 1.7, -15); camera.rotation.set(0, Math.PI, 0); nextWave();
   }
 }
-const price = it => it[2] * (it[3] === 99 ? 1 : (lv[it[0]] || 0) + 1);
+const price = it => Math.round(it[2] * D.price * (it[3] === 99 ? 1 : (lv[it[0]] || 0) + 1));
 
 function drawShop() {
   const rows = menu === 'main' ? ['Buy', 'Talk'] : ITEMS.map(it => (lv[it[0]] || 0) >= it[3] ? `${it[1]} (sold out)` : `${it[1]}  ${price(it)}c`);
@@ -105,8 +105,8 @@ function buy(it) {
   if ((lv[key] || 0) >= max) return line = 'Sold out, love.';
   if (coins < cost) return line = 'You are skint. Go and clobber some elves.';
   coins -= cost; lv[key] = (lv[key] || 0) + 1; line = 'Lovely jubbly.'; sfx(900);
-  if (key === 'cocoa') hp = Math.min(100, hp + 50);
-  if (key === 'repair') { homeHp = Math.min(500, homeHp + 100); damageHouse(); }
+  if (key === 'cocoa') hp = Math.min(100, hp + D.heal);
+  if (key === 'repair') { homeHp = Math.min(D.home, homeHp + 1); damageHouse(); }
   if (key === 'buddy') buddy.visible = true;
 }
 function animateGrotto(t) {
