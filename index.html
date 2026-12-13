@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Snowball Siege</title>
+<style>
+body{margin:0;overflow:hidden;font:bold 20px Georgia,serif;color:#fff;background:#14213d;user-select:none}
+#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;text-shadow:0 2px 4px #000}
+#aim{position:fixed;top:50%;left:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffd166}
+#menu{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#14213dcc;cursor:pointer}
+h1{font-size:56px;color:#ffd166;margin:0}
+#hurt{position:fixed;inset:0;background:#d62839;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hurt"></div>
+<div id="hud"><span id="hp"></span><span id="wave"></span><span id="ammo"></span></div>
+<div id="aim"></div>
+<div id="menu">
+  <h1>Snowball Siege</h1>
+  <p id="note">The elves have turned. Hold the grotto.</p>
+  <p>Mouse to aim, click to throw, WASD to move, hold R to scoop snow</p>
+  <p>Click to play</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
