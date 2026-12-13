@@ -1,5 +1,5 @@
 // EDIT ME: your mates. One turns up as a boss every fifth wave.
-const MATES = ['Dave', 'Priya', 'Gaz', 'Sophie'];
+const MATES = ['Semih', 'Saleh', 'Aurelian', 'Jay'];
 let choosing = false, power, delay, scoopTime, maxAmmo, cool = 0;
 const $ = id => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({antialias: true});
