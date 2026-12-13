@@ -4,32 +4,37 @@
 <meta charset="utf-8">
 <title>Snowball Siege</title>
 <style>
-body{margin:0;overflow:hidden;font:bold 20px Georgia,serif;color:#fff;background:#14213d;user-select:none}
-#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;text-shadow:0 2px 4px #000}
+body{margin:0;overflow:hidden;font:bold 18px Georgia,serif;color:#fff;background:#14213d;user-select:none;text-shadow:0 2px 3px #000}
+#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between}
+#msg{position:fixed;top:48px;width:100%;text-align:center;color:#ffd166;font-size:24px}
 #aim{position:fixed;top:50%;left:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffd166}
-#menu{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#14213dcc;cursor:pointer}
+#menu{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#14213dcc}
 h1{font-size:56px;color:#ffd166;margin:0}
+button{font:inherit;margin:6px;padding:10px 22px;cursor:pointer}
 #hurt{position:fixed;inset:0;background:#d62839;opacity:0;pointer-events:none}
+#shop{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(760px,94vw);text-align:center;font-family:'Courier New',monospace;text-shadow:none}
+#face{width:168px;height:192px;image-rendering:pixelated}
+#box{display:flex;background:#000;border:5px solid #fff;text-align:left;min-height:270px}
+#say{flex:1;padding:14px;white-space:pre-line}
+#list{width:340px;padding:14px;border-left:5px solid #fff;white-space:pre}
 </style>
 </head>
 <body>
 <div id="hurt"></div>
-<div id="hud"><span id="hp"></span><span id="wave"></span><span id="ammo"></span></div>
+<div id="hud"><span id="hp"></span><span id="home"></span><span id="wave"></span><span id="ammo"></span></div>
+<div id="msg"></div>
 <div id="aim"></div>
-<div id="shop" style="display:none;position:fixed;top:18%;width:100%;text-align:center;text-shadow:0 2px 4px #000">
-  <p>Wave cleared. Press a number</p>
-  <p>1: Bigger snowballs (more damage)</p>
-  <p>2: Faster throwing</p>
-  <p>3: Repairs (+50 health)</p>
-  <p>4: Deeper pockets and quicker scooping</p>
-</div>
+<div id="shop" hidden><canvas id="face" width="14" height="16"></canvas><div id="box"><div id="say"></div><div id="list"></div></div></div>
 <div id="menu">
   <h1>Snowball Siege</h1>
-  <p id="note">The elves have turned. Hold the grotto.</p>
-  <p>Mouse to aim, click to throw, WASD to move, hold R to scoop snow</p>
-  <p>Click to play</p>
+  <p id="note">The elves have turned. Protect the grotto.</p>
+  <p>Mouse aim, click throw, WASD move, hold R scoop, E shop, M music. For the shop, W/S to move, Z to select and X to go backwards.</p>
+  <div id="levels"><button data-d="0">Cosy</button><button data-d="1">Naughty</button><button data-d="2">Nightmare</button></div>
+  <button id="resume" hidden>Resume</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="audio.js"></script>
 <script src="game.js"></script>
+<script src="grotto.js"></script>
 </body>
 </html>
