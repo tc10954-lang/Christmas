@@ -1,24 +1,23 @@
 // EDIT ME: your mates. One turns up as a boss every fifth wave.
 const MATES = ['Semih', 'Saleh', 'Aurelian', 'Jay'];
-let choosing = false, power, delay, scoopTime, maxAmmo, cool = 0;
+const LEVELS = [{hp: 1, speed: .8, dmg: .6, count: .7}, {hp: 1, speed: 1, dmg: 1, count: 1}, {hp: 2, speed: 1.2, dmg: 1.4, count: 1.4}];
 const $ = id => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({antialias: true});
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-document.body.appendChild(renderer.domElement);
+document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x14213d);
 scene.fog = new THREE.Fog(0x14213d, 20, 60);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, .1, 100);
 camera.rotation.order = 'YXZ';
-
+camera.position.set(0, 1.7, 0);
 scene.add(new THREE.HemisphereLight(0xbdd4ff, 0x334466, .8));
-const moon = new THREE.DirectionalLight(0xffffff, .7);
+const moon = new THREE.DirectionalLight(0xffffff, .6);
 moon.position.set(15, 30, 10);
 moon.castShadow = true;
 Object.assign(moon.shadow.camera, {left: -35, right: 35, top: 35, bottom: -35});
-moon.shadow.mapSize.set(2048, 2048);
 scene.add(moon);
 
 const mat = c => new THREE.MeshLambertMaterial({color: c});
@@ -33,11 +32,15 @@ const boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const ballG = r => new THREE.SphereGeometry(r, 12, 10);
 const coneG = (r, h) => new THREE.ConeGeometry(r, h, 10);
 
-// Yard, grotto, trees and snow walls
+// Yard, grotto (with damage that appears as it takes hits), trees and snow walls
 add(boxG(70, 1, 70), 0xeef4ff, 0, -.5, 0);
-add(boxG(8, 4, 5), 0x8d5b4c, 0, 2, -20);
-add(coneG(6.5, 3), 0xa33b3b, 0, 5.5, -20).rotation.y = Math.PI / 4;
+const house = add(boxG(8, 4, 5), 0x8d5b4c, 0, 2, -20);
+const roof = add(coneG(6.5, 3), 0xa33b3b, 0, 5.5, -20);
+roof.rotation.y = Math.PI / 4;
 add(boxG(2, 2.6, .2), 0xffd166, 0, 1.3, -17.4);
+const holes = [[-2.8,2.8],[2.5,1.2],[-2,.9],[3,3.1],[1.6,3.3],[-3.3,1.7]].map(([x, y]) => add(boxG(1.1, .9, .1), 0x1a0f0a, x, y, -17.45));
+const rubble = Array.from({length: 14}, (_, i) => add(boxG(.7, .4, .5), 0x6b4034, i - 6.5, .2, -16.6 - (i % 3) * .4));
+rubble.forEach((m, i) => m.rotation.y = i);
 for (let i = 0; i < 40; i++) {
   const a = i / 40 * Math.PI * 2, r = 31 + (i % 3) * 2;
   add(coneG(2, 6), 0x1f7a47, Math.cos(a) * r, 3, Math.sin(a) * r);
@@ -47,189 +50,213 @@ const walls = [[-7, -5], [7, -5], [-10, 7], [10, 7], [0, 10]].map(([x, z]) => {
   return {x, z};
 });
 const inWall = (x, y, z, pad) => y < 1.3 && walls.some(w => Math.abs(x - w.x) < 2 + pad && Math.abs(z - w.z) < .5 + pad);
-
+const inHouse = (x, z, pad) => Math.abs(x) < 4 + pad && Math.abs(z + 20) < 2.5 + pad;
 const flakes = new THREE.BufferGeometry();
-flakes.setAttribute('position', new THREE.Float32BufferAttribute(
-  Array.from({length: 2400}, (_, i) => i % 3 === 1 ? Math.random() * 20 : Math.random() * 60 - 30), 3));
-const snow = new THREE.Points(flakes, new THREE.PointsMaterial({color: 0xffffff, size: .08}));
-scene.add(snow);
+flakes.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({length: 2400}, (_, i) => i % 3 === 1 ? Math.random() * 20 : Math.random() * 60 - 30), 3));
+scene.add(new THREE.Points(flakes, new THREE.PointsMaterial({size: .08})));
 
-function makeElf() {
-  const g = new THREE.Group();
-  add(coneG(.55, 1.2), 0x2a9d5c, 0, .7, 0, g);
-  add(ballG(.35), 0xffd7ba, 0, 1.5, 0, g);
-  add(coneG(.3, .7), 0xd62839, 0, 2.05, 0, g);
-  for (const x of [-.13, .13]) add(ballG(.07), 0xff0000, x, 1.55, .31, g);
-  for (const x of [-.4, .4]) add(coneG(.1, .4), 0xffd7ba, x, 1.55, 0, g).rotation.z = x < 0 ? 1.57 : -1.57;
-  scene.add(g);
-  return g;
-}
-
-let playing = false, hp, ammo, wave, score, toSpawn, spawnIn, scoop, elves = [], balls = [], keys = {};
-
-function makeBrute() {
-  const g = new THREE.Group(), brown = 0xb5702e;
-  add(boxG(.9, 1, .4), brown, 0, 1, 0, g);
-  add(ballG(.42), brown, 0, 1.9, 0, g);
-  for (const x of [-.25, .25]) add(boxG(.3, .6, .35), brown, x, .3, 0, g);
-  for (const x of [-.7, .7]) add(boxG(.55, .28, .3), brown, x, 1.3, 0, g);
-  for (const x of [-.15, .15]) add(ballG(.07), 0xffffff, x, 2, .39, g);
-  for (const y of [.8, 1.2]) add(ballG(.09), 0xd62839, 0, y, .22, g);
-  scene.add(g);
-  return g;
-}
-
-function label(text) {
+function label(text, y) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
   const x = c.getContext('2d');
-  x.font = 'bold 72px Georgia'; x.textAlign = 'center'; x.fillStyle = '#ffd166';
-  x.fillText(text, 256, 90, 500);
+  x.font = 'bold 90px Georgia'; x.textAlign = 'center'; x.fillStyle = '#ffd166';
+  x.fillText(text, 256, 95, 500);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c)}));
   sprite.scale.set(2, .5, 1);
-  sprite.position.y = 2.9;
+  sprite.position.y = y;
   return sprite;
 }
 
+// Limbs pivot at the top so they can swing while walking
+function limb(g, w, h, colour, x, y) {
+  const geo = boxG(w, h, w);
+  geo.translate(0, -h / 2, 0);
+  g.userData.limbs.push(add(geo, colour, x, y, 0, g));
+}
+function makeEnemy(kind) {
+  const g = new THREE.Group(), elf = kind === 'elf';
+  const body = elf ? 0x2a9d5c : 0xb5702e, skin = elf ? 0xffd7ba : 0xb5702e;
+  g.userData.limbs = [];
+  add(elf ? coneG(.45, .9) : boxG(.8, .9, .4), body, 0, 1.05, 0, g);
+  add(ballG(.36), skin, 0, 1.7, 0, g);
+  if (elf) add(coneG(.3, .7), 0xd62839, 0, 2.25, 0, g);
+  for (const x of [-.13, .13]) add(ballG(.07), elf ? 0xff0000 : 0xffffff, x, 1.75, .32, g);
+  limb(g, .22, .65, body, -.2, .65); limb(g, .22, .65, body, .2, .65);
+  limb(g, .16, .65, skin, .48, 1.4); limb(g, .16, .65, skin, -.48, 1.4);
+  scene.add(g);
+  return g;
+}
+
+let mode = 'wave', playing = false, over = true, D = LEVELS[1];
+let hp, homeHp, ammo, wave, score, coins, toSpawn, spawnIn, scoop, cool, buddyIn, lv, elves = [], balls = [], keys = {};
+
 function spawn(kind) {
-  const a = Math.random() * Math.PI * 2;
-  const mesh = kind === 'elf' ? makeElf() : makeBrute();
+  const a = Math.random() * Math.PI * 2, mesh = makeEnemy(kind);
   mesh.position.set(Math.cos(a) * 29, 0, Math.sin(a) * 29);
-  const e = {mesh, hp: 1, speed: 2 + wave * .25 + Math.random(), damage: 10, hit: 0};
-  if (kind === 'brute') { e.hp = 4; e.speed = 1.6 + wave * .08; e.damage = 20; mesh.scale.setScalar(1.2); }
+  const e = {mesh, hp: D.hp, speed: 1.6 + wave * .15 + Math.random() * .6, dmg: 10, coins: 10, hit: 0, t: 0, angry: false};
+  if (kind === 'brute') { Object.assign(e, {hp: 4 * D.hp, speed: 1.3, dmg: 20, coins: 30}); mesh.scale.setScalar(1.25); }
   if (kind === 'boss') {
-    e.hp = 10 + wave * 2; e.speed = 1.8; e.damage = 30;
+    Object.assign(e, {hp: (10 + wave) * D.hp, speed: 1.3, dmg: 30, coins: 150});
     mesh.scale.setScalar(2);
-    mesh.add(label(MATES[(wave / 5 - 1) % MATES.length]));
+    mesh.add(label(MATES[(wave / 5 - 1) % MATES.length], 2.9));
   }
+  e.speed *= D.speed; e.dmg *= D.dmg;
   elves.push(e);
 }
-
-function choose(n) {
-  if (n === 1) power++;
-  if (n === 2) delay *= .75;
-  if (n === 3) hp = Math.min(100, hp + 50);
-  if (n === 4) { maxAmmo += 5; scoopTime *= .85; }
-  choosing = false;
-  $('shop').style.display = 'none';
-  nextWave();
+function nextWave() {
+  mode = 'wave'; wave++; spawnIn = 2;
+  toSpawn = Math.round((3 + wave * 3) * D.count);
+  if (wave % 5 === 0) spawn('boss');
 }
-
 function reset() {
-  choosing = false; power = 1; delay = .5; scoopTime = 1.2; maxAmmo = 15; cool = 0;
-  $('shop').style.display = 'none';
   elves.forEach(e => scene.remove(e.mesh));
   balls.forEach(b => scene.remove(b.mesh));
   elves = []; balls = [];
-  hp = 100; ammo = 12; wave = 0; score = 0; scoop = 0; toSpawn = 0;
-  camera.position.set(0, 1.7, 0);
-  camera.rotation.set(0, 0, 0);
+  hp = 100; homeHp = 500; ammo = 15; wave = score = coins = scoop = cool = buddyIn = 0; over = false;
+  lv = {}; resetShop();
+  camera.position.set(0, 1.7, 0); camera.rotation.set(0, 0, 0);
+  damageHouse();
+  nextWave();
 }
-function nextWave() { wave++; toSpawn = 3 + wave * 3; spawnIn = 2;
-  if (wave % 5 === 0) spawn('boss'); }
+function damageHouse() {
+  const f = Math.max(0, homeHp / 500);
+  house.material.color.setHex(0x8d5b4c).multiplyScalar(.45 + .55 * f);
+  holes.forEach((m, i) => m.visible = f < .9 - i * .13);
+  rubble.forEach((m, i) => m.visible = f < .8 - i * .05);
+  roof.rotation.z = f < .35 ? .18 : 0;
+  roof.position.y = f < .35 ? 5 : 5.5;
+}
 
+function launch(from, v, helper) {
+  const mesh = add(ballG(.15), 0xffffff, from.x, from.y, from.z);
+  if (!helper) mesh.scale.setScalar(1 + (lv.big || 0) * .5);
+  balls.push({mesh, v, helper});
+}
 function throwBall() {
-  if (ammo < 1 || cool > 0 || choosing || keys.KeyR) return;
-  ammo--;
-  cool = delay;
+  if (mode !== 'wave' || ammo < 1 || cool > 0 || keys.KeyR) return;
+  ammo--; cool = .5 * Math.pow(.75, lv.fast || 0); sfx(500);
   const dir = camera.getWorldDirection(new THREE.Vector3());
-  const mesh = add(ballG(.15), 0xffffff, 0, 0, 0);
-  mesh.scale.setScalar(1 + (power - 1) * .5);
-  mesh.position.copy(camera.position).addScaledVector(dir, .6);
-  balls.push({mesh, v: dir.multiplyScalar(28).add(new THREE.Vector3(0, 1.5, 0))});
+  for (const a of lv.triple ? [-.09, 0, .09] : [0]) {
+    const d = dir.clone().applyAxisAngle(camera.up, a);
+    launch(camera.position.clone().addScaledVector(d, .6), d.multiplyScalar(28).setY(d.y + 1.5), false);
+  }
+}
+
+function move(dt) {
+  const k = c => keys[c] ? 1 : 0;
+  const f = k('KeyW') - k('KeyS'), r = k('KeyD') - k('KeyA'), yaw = camera.rotation.y;
+  const s = (keys.KeyR ? 0 : 7 + (lv.boots || 0) * 1.2) * dt / (Math.hypot(f, r) || 1);
+  const p = camera.position;
+  const nx = p.x + (-Math.sin(yaw) * f + Math.cos(yaw) * r) * s;
+  const nz = p.z + (-Math.cos(yaw) * f - Math.sin(yaw) * r) * s;
+  if (mode === 'inside') return moveInside(nx, nz);
+  if (!inWall(nx, 0, p.z, .4) && !inHouse(nx, p.z, .4)) p.x = Math.max(-27, Math.min(27, nx));
+  if (!inWall(p.x, 0, nz, .4) && !inHouse(p.x, nz, .4)) p.z = Math.max(-27, Math.min(27, nz));
+  if (mode === 'calm' && Math.abs(p.x) < 1.5 && p.z < -16.4) enterGrotto();
 }
 
 function update(dt) {
-  if (choosing) return;
+  if (mode === 'shop') return;
+  move(dt);
+  if (mode !== 'wave') return;
   cool -= dt;
-  const k = c => keys[c] ? 1 : 0;
-  const f = k('KeyW') - k('KeyS'), r = k('KeyD') - k('KeyA');
-  const yaw = camera.rotation.y, len = Math.hypot(f, r) || 1;
-  const speed = (keys.KeyR ? 0 : 7) * dt / len;
   const p = camera.position;
-  const nx = p.x + (-Math.sin(yaw) * f + Math.cos(yaw) * r) * speed;
-  const nz = p.z + (-Math.cos(yaw) * f - Math.sin(yaw) * r) * speed;
-  if (!inWall(nx, 0, p.z, .4)) p.x = Math.max(-27, Math.min(27, nx));
-  if (!inWall(p.x, 0, nz, .4)) p.z = Math.max(-27, Math.min(27, nz));
-
-  // Scooping is slow, and roots you to the spot
   scoop = keys.KeyR ? scoop + dt : 0;
-  if (scoop > scoopTime) { scoop = 0; ammo = Math.min(maxAmmo, ammo + 1); }
+  if (scoop > 1.2 * Math.pow(.8, lv.mitts || 0)) { scoop = 0; ammo = Math.min(15 + (lv.pockets || 0) * 5, ammo + 1); }
 
   spawnIn -= dt;
   if (toSpawn > 0 && spawnIn <= 0) {
-    toSpawn--;
-    spawnIn = Math.max(.4, 1.8 - wave * .15);
+    toSpawn--; spawnIn = Math.max(.5, 1.8 - wave * .12);
     spawn(wave >= 3 && toSpawn % 4 === 0 ? 'brute' : 'elf');
   }
 
+  // Snowman buddy lobs at the nearest enemy
+  buddyIn -= dt;
+  if (lv.buddy && buddyIn <= 0 && elves.length) {
+    buddyIn = 3 / lv.buddy;
+    const from = buddy.position.clone().setY(1.5);
+    const e = elves.reduce((a, b) => a.mesh.position.distanceTo(from) < b.mesh.position.distanceTo(from) ? a : b);
+    const to = e.mesh.position.clone().setY(1.2).sub(from), t = to.length() / 20;
+    launch(from, to.divideScalar(t).setY(to.y + 4.9 * t), true);
+  }
+
   for (const e of elves) {
-    const q = e.mesh.position, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+    const q = e.mesh.position;
+    // Calm enemies head for the nearest bit of the grotto; angry ones head for you
+    const tx = e.angry ? p.x : Math.max(-4, Math.min(4, q.x)), tz = e.angry ? p.z : Math.max(-22.5, Math.min(-17.5, q.z));
+    const dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz), walking = d > .8 + .5 * e.mesh.scale.x;
     e.mesh.rotation.y = Math.atan2(dx, dz);
     e.hit -= dt;
-    if (d > .8 + .5 * e.mesh.scale.x) {
+    if (walking) {
       let mx = dx / d * e.speed * dt, mz = dz / d * e.speed * dt;
-      // Sidestep along a wall instead of walking through it
-      if (inWall(q.x + mx, 0, q.z + mz, .4)) { mx = (dx > 0 ? 1 : -1) * e.speed * dt; mz = 0; }
+      if (inWall(q.x + mx, 0, q.z + mz, .4) || inHouse(q.x + mx, q.z + mz, .4)) {
+        if (Math.abs(q.z + 20) < 3.5 && Math.abs(q.x) > 4) { mx = 0; mz = e.speed * dt; }
+        else { mx = (q.x > 0 ? 1 : -1) * e.speed * dt; mz = 0; }
+      }
       q.x += mx; q.z += mz;
-      q.y = Math.abs(Math.sin(performance.now() / 120 + e.speed * 9)) * .2;
+      e.t += dt * e.speed * 4;
     } else if (e.hit <= 0) {
-      e.hit = 1; hp -= e.damage; $('hurt').style.opacity = .5;
+      e.hit = 1;
+      if (e.angry) { hp -= e.dmg; $('hurt').style.opacity = .5; }
+      else { homeHp -= e.dmg; damageHouse(); sfx(90); }
     }
+    const swing = walking ? Math.sin(e.t) * .8 : 0;
+    e.mesh.userData.limbs.forEach((l, i) => l.rotation.x = i < 2 ? (i ? -swing : swing) : (walking ? (i === 2 ? -swing : swing) : -1.5 + Math.sin(e.hit * 6)));
+    e.mesh.rotation.z = swing * .1;
+    q.y = Math.abs(swing) * .12;
   }
 
   for (const b of balls) {
     const q = b.mesh.position;
     b.v.y -= 9.8 * dt;
     q.addScaledVector(b.v, dt);
-    const e = elves.find(e => e.hp > 0 && Math.hypot(q.x - e.mesh.position.x, q.z - e.mesh.position.z) < .7 * e.mesh.scale.x + (power - 1) * .1 && q.y > 0 && q.y < 2.6 * e.mesh.scale.y);
+    const e = elves.find(e => e.hp > 0 && Math.hypot(q.x - e.mesh.position.x, q.z - e.mesh.position.z) < .6 * e.mesh.scale.x + (lv.big || 0) * .1 && q.y > 0 && q.y < 2.6 * e.mesh.scale.y);
     if (e) {
-      e.hp -= power; b.done = true;
-      if (e.hp <= 0) { score += 100; scene.remove(e.mesh); }
-    } else if (q.y < 0 || inWall(q.x, q.y, q.z, .1)) b.done = true;
+      e.hp -= b.helper ? 1 : 1 + (lv.big || 0); b.done = true; sfx(250);
+      if (!b.helper && !e.angry) { e.angry = true; e.mesh.add(label('!', 3.3)); }
+      if (e.hp <= 0) { score += e.coins * 10; coins += e.coins; scene.remove(e.mesh); }
+    } else if (q.y < 0 || inWall(q.x, q.y, q.z, .1) || (q.y < 4 && inHouse(q.x, q.z, 0))) b.done = true;
     if (b.done) scene.remove(b.mesh);
   }
   balls = balls.filter(b => !b.done);
   elves = elves.filter(e => e.hp > 0);
 
-  if (hp <= 0) {
-    hp = 0; playing = false;
-    $('note').textContent = `Overrun on wave ${wave} with ${score} points`;
+  if (hp <= 0 || homeHp <= 0) {
+    $('note').textContent = `${hp <= 0 ? 'You were flattened' : 'The grotto fell'} on wave ${wave} with ${score} points`;
+    over = true;
     document.exitPointerLock();
-    $('menu').style.display = 'grid';
   } else if (!toSpawn && !elves.length) {
-    choosing = true;
-    $('shop').style.display = 'block';
+    mode = 'calm';
+    balls.forEach(b => scene.remove(b.mesh)); balls = [];
   }
 }
 
-$('menu').onclick = () => renderer.domElement.requestPointerLock();
+const lock = () => { startMusic(); renderer.domElement.requestPointerLock(); };
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { D = LEVELS[b.dataset.d]; over = true; lock(); });
+$('resume').onclick = lock;
 document.addEventListener('pointerlockchange', () => {
-  const locked = document.pointerLockElement === renderer.domElement;
-  if (locked && (!hp || hp <= 0)) { reset(); nextWave(); }
-  playing = locked;
+  playing = document.pointerLockElement === renderer.domElement;
+  if (playing && over) reset();
   keys = {};
-  $('menu').style.display = locked ? 'none' : 'grid';
+  $('menu').style.display = playing ? 'none' : 'grid';
+  $('levels').hidden = !over;
+  $('resume').hidden = over;
 });
 addEventListener('mousemove', e => {
-  if (!playing) return;
+  if (!playing || mode === 'shop') return;
   camera.rotation.y -= e.movementX * .0022;
   camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x - e.movementY * .0022));
 });
 addEventListener('mousedown', () => { if (playing) throwBall(); });
 addEventListener('keydown', e => {
+  if (e.code === 'KeyM') muted = !muted;
+  if (!playing) return;
   keys[e.code] = true;
-  const n = Number(e.key);
-  if (playing && choosing && !e.repeat && n >= 1 && n <= 4) choose(n);
+  if (!e.repeat) shopKey(e.code);
 });
 addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-camera.position.set(0, 1.7, 0);
 let last = 0;
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.033, (now - last) / 1000);
@@ -240,9 +267,12 @@ renderer.setAnimationLoop(now => {
     const a = flakes.attributes.position;
     for (let i = 0; i < a.count; i++) a.setY(i, (a.getY(i) - dt * 1.5 + 20) % 20);
     a.needsUpdate = true;
-    $('hp').textContent = `Health ${hp}`;
-    $('wave').textContent = `Wave ${wave}  Score ${score}`;
-    $('ammo').textContent = `Snowballs ${ammo}/${maxAmmo}`;
+    animateGrotto(now);
+    $('hp').textContent = `You ${Math.max(0, Math.round(hp))}`;
+    $('home').textContent = `Grotto ${Math.max(0, Math.round(homeHp / 5))}%`;
+    $('wave').textContent = `Wave ${wave}  Coins ${coins}`;
+    $('ammo').textContent = `Snowballs ${ammo}`;
+    $('msg').textContent = mode === 'calm' ? 'Wave cleared! Go inside the grotto' : mode === 'inside' ? (atCounter() ? 'Press E to talk to Nutmeg' : 'Visit the counter. Walk out the door for the next wave') : '';
   }
   renderer.render(scene, camera);
 });
