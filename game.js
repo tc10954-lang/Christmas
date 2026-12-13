@@ -1,6 +1,12 @@
 // EDIT ME: your mates. One turns up as a boss every fifth wave.
 const MATES = ['Semih', 'Saleh', 'Aurelian', 'Jay'];
-const LEVELS = [{hp: 1, speed: .8, dmg: .6, count: .7}, {hp: 1, speed: 1, dmg: 1, count: 1}, {hp: 2, speed: 1.2, dmg: 1.4, count: 1.4}];
+// home: hits the grotto takes. gap and wind: seconds between hits, and before the first
+const LEVELS = [
+  {home: 7, speed: .8, dmg: .6, count: .7, price: .75, gap: 3.5, wind: 2.5, scoop: .9, brute: 3, boss: 8, heal: 75},
+  {home: 5, speed: 1, dmg: 1, count: 1, price: 1, gap: 2.8, wind: 2, scoop: 1.2, brute: 4, boss: 12, heal: 50},
+  {home: 2, speed: 1.25, dmg: 1.5, count: 1.35, price: 1.3, gap: 2.5, wind: 1.5, scoop: 1.4, brute: 6, boss: 18, heal: 30}
+];
+const WAVES = 6;
 const $ = id => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({antialias: true});
 renderer.setSize(innerWidth, innerHeight);
@@ -92,34 +98,34 @@ let hp, homeHp, ammo, wave, score, coins, toSpawn, spawnIn, scoop, cool, buddyIn
 
 function spawn(kind) {
   const a = Math.random() * Math.PI * 2, mesh = makeEnemy(kind);
-  mesh.position.set(Math.cos(a) * 29, 0, Math.sin(a) * 29);
-  const e = {mesh, hp: D.hp, speed: 1.6 + wave * .15 + Math.random() * .6, dmg: 10, coins: 10, hit: 0, t: 0, angry: false};
-  if (kind === 'brute') { Object.assign(e, {hp: 4 * D.hp, speed: 1.3, dmg: 20, coins: 30}); mesh.scale.setScalar(1.25); }
+  mesh.position.set(Math.cos(a) * 23, 0, Math.sin(a) * 23);
+  const e = {mesh, hp: 2, speed: 2.4 + wave * .15 + Math.random() * .6, dmg: 10, coins: 15, hit: 0, t: 0, angry: false};
+  if (kind === 'brute') { Object.assign(e, {hp: D.brute, speed: 1.9, dmg: 20, coins: 40}); mesh.scale.setScalar(1.25); }
   if (kind === 'boss') {
-    Object.assign(e, {hp: (10 + wave) * D.hp, speed: 1.3, dmg: 30, coins: 150});
+    Object.assign(e, {hp: D.boss + wave, speed: 1.8, dmg: 30, coins: 150});
     mesh.scale.setScalar(2);
-    mesh.add(label(MATES[(wave / 5 - 1) % MATES.length], 2.9));
+    mesh.add(label(MATES[(wave / 3 - 1) % MATES.length], 2.9));
   }
   e.speed *= D.speed; e.dmg *= D.dmg;
   elves.push(e);
 }
 function nextWave() {
   mode = 'wave'; wave++; spawnIn = 2;
-  toSpawn = Math.round((3 + wave * 3) * D.count);
-  if (wave % 5 === 0) spawn('boss');
+  toSpawn = Math.round((3 + wave * 2) * D.count);
+  if (wave % 3 === 0) spawn('boss');
 }
 function reset() {
   elves.forEach(e => scene.remove(e.mesh));
   balls.forEach(b => scene.remove(b.mesh));
   elves = []; balls = [];
-  hp = 100; homeHp = 500; ammo = 15; wave = score = coins = scoop = cool = buddyIn = 0; over = false;
+  hp = 100; homeHp = D.home; ammo = 15; wave = score = coins = scoop = cool = buddyIn = 0; over = false;
   lv = {}; resetShop();
   camera.position.set(0, 1.7, 0); camera.rotation.set(0, 0, 0);
   damageHouse();
   nextWave();
 }
 function damageHouse() {
-  const f = Math.max(0, homeHp / 500);
+  const f = Math.max(0, homeHp / D.home);
   house.material.color.setHex(0x8d5b4c).multiplyScalar(.45 + .55 * f);
   holes.forEach((m, i) => m.visible = f < .9 - i * .13);
   rubble.forEach((m, i) => m.visible = f < .8 - i * .05);
@@ -127,18 +133,19 @@ function damageHouse() {
   roof.position.y = f < .35 ? 5 : 5.5;
 }
 
-function launch(from, v, helper) {
+function launch(from, v, helper, volley = new Set()) {
   const mesh = add(ballG(.15), 0xffffff, from.x, from.y, from.z);
   if (!helper) mesh.scale.setScalar(1 + (lv.big || 0) * .5);
-  balls.push({mesh, v, helper});
+  balls.push({mesh, v, helper, volley});
 }
 function throwBall() {
   if (mode !== 'wave' || ammo < 1 || cool > 0 || keys.KeyR) return;
   ammo--; cool = .5 * Math.pow(.75, lv.fast || 0); sfx(500);
   const dir = camera.getWorldDirection(new THREE.Vector3());
+  const volley = new Set(); // a triple throw only counts once per enemy
   for (const a of lv.triple ? [-.09, 0, .09] : [0]) {
     const d = dir.clone().applyAxisAngle(camera.up, a);
-    launch(camera.position.clone().addScaledVector(d, .6), d.multiplyScalar(28).setY(d.y + 1.5), false);
+    launch(camera.position.clone().addScaledVector(d, .6), d.multiplyScalar(28).setY(d.y + 1.5), false, volley);
   }
 }
 
@@ -162,12 +169,12 @@ function update(dt) {
   cool -= dt;
   const p = camera.position;
   scoop = keys.KeyR ? scoop + dt : 0;
-  if (scoop > 1.2 * Math.pow(.8, lv.mitts || 0)) { scoop = 0; ammo = Math.min(15 + (lv.pockets || 0) * 5, ammo + 1); }
+  if (scoop > D.scoop * Math.pow(.8, lv.mitts || 0)) { scoop = 0; ammo = Math.min(15 + (lv.pockets || 0) * 5, ammo + 1); }
 
   spawnIn -= dt;
   if (toSpawn > 0 && spawnIn <= 0) {
-    toSpawn--; spawnIn = Math.max(.5, 1.8 - wave * .12);
-    spawn(wave >= 3 && toSpawn % 4 === 0 ? 'brute' : 'elf');
+    toSpawn--; spawnIn = Math.max(.5, 1.2 - wave * .08);
+    spawn(wave >= 2 && toSpawn % 4 === 0 ? 'brute' : 'elf');
   }
 
   // Snowman buddy lobs at the nearest enemy
@@ -188,6 +195,7 @@ function update(dt) {
     e.mesh.rotation.y = Math.atan2(dx, dz);
     e.hit -= dt;
     if (walking) {
+      e.hit = e.angry ? .4 : D.wind;
       let mx = dx / d * e.speed * dt, mz = dz / d * e.speed * dt;
       if (inWall(q.x + mx, 0, q.z + mz, .4) || inHouse(q.x + mx, q.z + mz, .4)) {
         if (Math.abs(q.z + 20) < 3.5 && Math.abs(q.x) > 4) { mx = 0; mz = e.speed * dt; }
@@ -196,9 +204,9 @@ function update(dt) {
       q.x += mx; q.z += mz;
       e.t += dt * e.speed * 4;
     } else if (e.hit <= 0) {
-      e.hit = 1;
+      e.hit = e.angry ? 1 : D.gap;
       if (e.angry) { hp -= e.dmg; $('hurt').style.opacity = .5; }
-      else { homeHp -= e.dmg; damageHouse(); sfx(90); }
+      else { homeHp--; damageHouse(); sfx(90); }
     }
     const swing = walking ? Math.sin(e.t) * .8 : 0;
     e.mesh.userData.limbs.forEach((l, i) => l.rotation.x = i < 2 ? (i ? -swing : swing) : (walking ? (i === 2 ? -swing : swing) : -1.5 + Math.sin(e.hit * 6)));
@@ -212,7 +220,10 @@ function update(dt) {
     q.addScaledVector(b.v, dt);
     const e = elves.find(e => e.hp > 0 && Math.hypot(q.x - e.mesh.position.x, q.z - e.mesh.position.z) < .6 * e.mesh.scale.x + (lv.big || 0) * .1 && q.y > 0 && q.y < 2.6 * e.mesh.scale.y);
     if (e) {
-      e.hp -= b.helper ? 1 : 1 + (lv.big || 0); b.done = true; sfx(250);
+      b.done = true; sfx(250);
+      // Elves always take two hits. Packed snowballs only hurt the big ones more
+      if (!b.volley.has(e)) e.hp -= !b.helper && e.coins > 15 ? 1 + (lv.big || 0) : 1;
+      b.volley.add(e);
       if (!b.helper && !e.angry) { e.angry = true; e.mesh.add(label('!', 3.3)); }
       if (e.hp <= 0) { score += e.coins * 10; coins += e.coins; scene.remove(e.mesh); }
     } else if (q.y < 0 || inWall(q.x, q.y, q.z, .1) || (q.y < 4 && inHouse(q.x, q.z, 0))) b.done = true;
@@ -223,6 +234,10 @@ function update(dt) {
 
   if (hp <= 0 || homeHp <= 0) {
     $('note').textContent = `${hp <= 0 ? 'You were flattened' : 'The grotto fell'} on wave ${wave} with ${score} points`;
+    over = true;
+    document.exitPointerLock();
+  } else if (!toSpawn && !elves.length && wave === WAVES) {
+    $('note').textContent = `Christmas is saved! You scored ${score}`;
     over = true;
     document.exitPointerLock();
   } else if (!toSpawn && !elves.length) {
@@ -269,8 +284,8 @@ renderer.setAnimationLoop(now => {
     a.needsUpdate = true;
     animateGrotto(now);
     $('hp').textContent = `You ${Math.max(0, Math.round(hp))}`;
-    $('home').textContent = `Grotto ${Math.max(0, Math.round(homeHp / 5))}%`;
-    $('wave').textContent = `Wave ${wave}  Coins ${coins}`;
+    $('home').textContent = `Grotto ${Math.max(0, homeHp)}/${D.home}`;
+    $('wave').textContent = `Wave ${wave}/${WAVES}  Coins ${coins}`;
     $('ammo').textContent = `Snowballs ${ammo}`;
     $('msg').textContent = mode === 'calm' ? 'Wave cleared! Go inside the grotto' : mode === 'inside' ? (atCounter() ? 'Press E to talk to Nutmeg' : 'Visit the counter. Walk out the door for the next wave') : '';
   }
