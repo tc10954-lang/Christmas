@@ -183,7 +183,7 @@ function splat(at, n, spread) {
 }
 function die(kind) {
   if (!running || helmetSave()) return;
-  ditch.visible = sight2.visible = false; rail = 0;
+  ditch.visible = sight2.visible = false; rail = tilt = 0; turkey.rotation.z = 0;
   items.forEach(o => scene.remove(o.m)); items = [];
   running = false;
   things.forEach(o => scene.remove(o.g)); things = [];
@@ -204,7 +204,7 @@ function die(kind) {
 // The saucepan takes one hit, including a train to the face
 function helmetSave() {
   if (!helmet) return false;
-  helmet = 0; safe = 1.5; tell('The saucepan saved you!');
+  helmet = 0; safe = 1.5; gap = Math.max(gap, 2.8); tell('The saucepan saved you!');
   things.filter(o => o.kind === 'train' && o.lane === lane).forEach(o => { scene.remove(o.g); o.lane = 9; });
   return true;
 }
