@@ -197,7 +197,7 @@ function update(dt) {
       e.hit = e.angry ? .4 : D.wind;
       let mx = dx / d * e.speed * dt, mz = dz / d * e.speed * dt;
       if (inWall(q.x + mx, 0, q.z + mz, .4) || inHouse(q.x + mx, q.z + mz, .4)) {
-        if (Math.abs(q.z + 20) < 3.5 && Math.abs(q.x) > 4) { mx = 0; mz = e.speed * dt; }
+        if (Math.abs(q.z + 20) < 3.5 && Math.abs(q.x) > 4) { mx = 0; mz = (Math.sign(dz) || 1) * e.speed * dt; }
         else { mx = (q.x > 0 ? 1 : -1) * e.speed * dt; mz = 0; }
       }
       q.x += mx; q.z += mz;
