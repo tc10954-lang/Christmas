@@ -31,8 +31,8 @@ function leg(g, w, h, c, x, y) {
   return add(geo, c, x, y, 0, g);
 }
 
-box(60, 1, 200, 0xeef4ff, 0, -.5, -70);
-box(7, .02, 200, 0xc9b79c, 0, .01, -70);
+const ground = box(60, 1, 200, 0xeef4ff, 0, -.5, -70);
+const road = box(7, .02, 200, 0xc9b79c, 0, .01, -70);
 
 const turkey = group();
 ball(.6, 0x6b3f22, 0, 1, 0, turkey).scale.set(1, .9, 1.1);
@@ -146,7 +146,7 @@ try { best = Number(localStorage.getItem('turkeyBest')) || 0; } catch (e) {}
 function start() {
   things.forEach(o => scene.remove(o.g));
   things = []; lane = y = vy = slide = dist = corn = safe = 0;
-  speed = 14; next = 25; danger = 3; running = true; dying = null;
+  speed = 22; next = 25; danger = 3; running = true; dying = null;
   busy = [0, 0, 0]; aimIn = 9; aim = null; sight.visible = false; cleaver.visible = false; gun.visible = true;
   blood.forEach(b => scene.remove(b.m)); blood = [];
   turkey.add(head); head.position.set(0, 1.75, -.45); head.rotation.set(0, 0, 0);
@@ -159,6 +159,7 @@ function start() {
   $('menu').style.display = 'none';
   ac = ac || new AudioContext();
   noise(400, 900, .3);
+  resetMore();
 }
 function row() {
   const free = Math.floor(Math.random() * 3) - 1;
@@ -181,6 +182,9 @@ function splat(at, n, spread) {
   }
 }
 function die(kind) {
+  if (!running || helmetSave()) return;
+  ditch.visible = sight2.visible = false; rail = 0;
+  items.forEach(o => scene.remove(o.m)); items = [];
   running = false;
   things.forEach(o => scene.remove(o.g)); things = [];
   sight.visible = false;
@@ -196,6 +200,13 @@ function die(kind) {
     splat(head.getWorldPosition(new THREE.Vector3()), 50, 6);
     noise(900, 40, .5);
   } else noise(900, 1400, .4);
+}
+// The saucepan takes one hit, including a train to the face
+function helmetSave() {
+  if (!helmet) return false;
+  helmet = 0; safe = 1.5; tell('The saucepan saved you!');
+  things.filter(o => o.kind === 'train' && o.lane === lane).forEach(o => { scene.remove(o.g); o.lane = 9; });
+  return true;
 }
 function cutscene(dt) {
   const d = dying, x = d.x, was = d.t, t = d.t += dt;
@@ -242,7 +253,8 @@ function cutscene(dt) {
   if (t > 5 && !d.done) { d.done = true; caught(); }
 }
 function caught() {
-  const score = Math.floor(dist) + corn * 50;
+  const score = total();
+  bank += corn; save('bank', bank); shed();
   best = Math.max(best, score);
   try { localStorage.setItem('turkeyBest', best); } catch (e) {}
   const rank = score < 300 ? 'Already Basted' : score < 900 ? 'Plucky' : score < 2000 ? 'Free Range Legend' : 'Vegetarian’s Hero';
@@ -253,72 +265,78 @@ function caught() {
 addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (!running) { if (e.code === 'Enter' && (!dying || dying.done)) start(); return; }
-  if (e.repeat) return;
+  if (e.repeat || (rail && rail < 5.5)) return;
   if (['ArrowLeft', 'KeyA'].includes(e.code)) change(-1);
   if (['ArrowRight', 'KeyD'].includes(e.code)) change(1);
-  if (['ArrowUp', 'KeyW', 'Space'].includes(e.code) && y <= surface(lane) + .05) { vy = 9; slide = 0; noise(300, 700); }
+  if (['ArrowUp', 'KeyW', 'Space'].includes(e.code) && y <= surface(lane) + .05) { vy = boots2 > 0 ? 13 : 9; slide = 0; noise(300, 700); }
   if (['ArrowDown', 'KeyS'].includes(e.code)) { slide = .7; if (y > 0) vy = -14; noise(250, 120); }
 });
 // Running into the side of a train bounces you back and brings the farmer closer
 function change(dir) {
   const to = Math.max(-1, Math.min(1, lane + dir));
   if (surface(to) > y + .6) {
-    if (danger > 0) return die('grab');
-    danger = 6; noise(700, 200, .3);
+    stumble();
   } else lane = to;
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 function update(dt, t) {
-  speed = Math.min(32, speed + dt * .25);
-  dist += speed * dt / 2;
+  speed = Math.min(45, speed + dt * .4);
+  const v = speed * more(dt);
+  if (!running) return;
+  dist += v * dt / 2;
   slide -= dt; safe -= dt; danger -= dt;
   const floor = surface(lane);
-  if (floor > y + .6) return die('grab'); // ran into the front of a train
+  if (floor > y + 1) return die('grab'); // ran into the front of a train
   vy -= 25 * dt; y = Math.max(floor, y + vy * dt); if (y === floor) vy = 0;
-  busy = busy.map(b => b - speed * dt);
+  if (fly > 0) { y += (4 - y) * Math.min(1, dt * 6); vy = 0; }
+  busy = busy.map(b => b - v * dt);
   turkey.position.x += (lane * 2.2 - turkey.position.x) * Math.min(1, dt * 14);
   turkey.position.y = y;
+  turkey.rotation.z = -tilt * .7;
   turkey.scale.y = slide > 0 && y <= floor + .05 ? .5 : 1;
   legs.forEach((l, i) => l.rotation.x = Math.sin(t * speed + i * Math.PI) * .9);
   boots.forEach((l, i) => l.rotation.x = Math.sin(t * 11 + i * Math.PI) * .7);
   farmer.position.x += (turkey.position.x + (lane > 0 ? -1.8 : 1.8) - farmer.position.x) * dt * 3; // beside, so he never hides the turkey
-  farmer.position.z += ((danger > 0 ? 2.8 : 10) - farmer.position.z) * dt * 3;
+  farmer.position.z += (gap - farmer.position.z) * dt * 3;
 
   // The shotgun: the sight locks onto your lane, then fires. Only when no trains are about
   aimIn -= dt;
-  if (!aim && aimIn <= 0 && busy.every(b => b <= 0)) { aim = {lane, t: 1.4}; noise(1200, 1200, .1); }
+  if (!aim && !rail && fly <= 0 && aimIn <= 0 && busy.every(b => b <= 0)) { aim = {lane, t: 1.4, other: dist > 700 ? (lane + 2 + (Math.random() < .5)) % 3 - 1 : null}; noise(1200, 1200, .1); }
   if (aim) {
     aim.t -= dt;
     sight.position.set(aim.lane * 2.2, 1.2, -1);
     sight.visible = aim.t > .4 ? Math.sin(aim.t * 20) > -.4 : true;
     sight.scale.setScalar(1 + Math.max(0, aim.t - .4));
+    sight2.visible = aim.other !== null && sight.visible;
+    if (aim.other !== null) sight2.position.set(aim.other * 2.2, 1.2, -1);
     if (aim.t <= 0) {
       noise(1000, 30, .4);
-      sight.visible = false;
-      if (Math.abs(turkey.position.x - aim.lane * 2.2) < 1.1) return die('shot');
-      aim = null; aimIn = 6 + Math.random() * 7;
+      sight.visible = sight2.visible = false;
+      const hit = [aim.lane, aim.other].some(l => l !== null && Math.abs(turkey.position.x - l * 2.2) < 1.1);
+      aim = null; aimIn = Math.max(2.5, 7 - dist / 250) + Math.random() * 3;
+      if (hit) return die('shot');
+      blasts++;
     }
   }
-  next -= speed * dt;
-  if (next <= 0) { row(); next = Math.max(16, speed * .95); }
-  for (const s of scenery) { s.position.z += speed * dt; if (s.position.z > 10) s.position.z -= 108; }
+  next -= v * dt;
+  if (!rail && next <= 0) { row(); next = Math.max(16, speed * .95); }
+  for (const s of scenery) { s.position.z += v * dt; if (s.position.z > 10) s.position.z -= 108; }
   for (const o of things) {
     const was = o.g.position.z;
-    o.g.position.z += speed * dt;
-    if (was < 0 && o.g.position.z >= 0 && o.kind !== 'train' && Math.abs(turkey.position.x - o.lane * 2.2) < 1.2 && (!o.h || Math.abs(y - o.h) < 1.2)) {
-      if (o.kind === 'corn') { corn++; o.done = true; noise(800, 1600, .1); }
+    o.g.position.z += (v + (o.extra || 0)) * dt;
+    if (was < 0 && o.g.position.z >= 0 && o.kind !== 'train' && ((magnet > 0 && o.kind === 'corn') || Math.abs(turkey.position.x - o.lane * 2.2) < 1.2) && (!o.h || Math.abs(y - o.h) < 1.2)) {
+      if (o.kind === 'corn') { corn++; stamina = Math.min(100, stamina + 12); o.done = true; noise(800, 1600, .1); }
       else if (safe <= 0 && y < 1.5 && (o.kind === 'tractor' || (o.kind === 'fence' ? y < .8 : slide <= 0 || y > 0))) {
         o.done = true;
-        if (danger > 0) return die('grab');
-        danger = 6; safe = .8; noise(700, 200, .3);
+        if (stumble()) return;
       }
     }
     if (o.g.position.z - o.len > 10) o.done = true;
     if (o.done) scene.remove(o.g);
   }
   things = things.filter(o => !o.done);
-  $('hud').textContent = `Score ${Math.floor(dist) + corn * 50}   Corn ${corn}   Best ${best}${danger > 0 ? '   The farmer is on you!' : ''}`;
+  $('hud').textContent = hud();
 }
 
 farmer.position.z = 10;
