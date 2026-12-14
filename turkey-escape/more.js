@@ -61,8 +61,8 @@ function more(dt) {
   noteT -= dt; fly -= dt; magnet -= dt; boots2 -= dt;
   const sprint = (held.ShiftLeft || held.ShiftRight) && stamina > 0;
   stamina = Math.max(0, stamina - (sprint ? 20 : 2.5) * dt);
-  gap = Math.min(4.6, gap + (sprint ? .5 : stamina ? -.06 : -.45) * dt);
-  if (gap <= 1.3) die('grab');
+  gap = Math.min(4.6, gap + (sprint ? .5 : stamina ? -.04 : -.35) * dt);
+  if (gap <= 1.3) { die('grab'); if (!running) return 1; }
   if (Math.floor(dist / 500) !== area) setArea(Math.floor(dist / 500));
 
   itemIn -= dt;
