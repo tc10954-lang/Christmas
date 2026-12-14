@@ -1,10 +1,10 @@
 // Hit effects and mate bosses
 const BOSSES = {2: 'Jay', 3: 'Semih', 4: 'Saleh', 6: 'Aurelian'};
 const LINES = {
-  Jay: ['Well, actually...', 'Um, fun fact!', 'ERM HEHEHE?'],
-  Semih: ['ICH BIN SEMIH', 'OMG everything is blocked!', 'Just five more minutes'],
-  Saleh: ['I am anime demon', 'Stay cool', 'Watch this arc'],
-  Aurelian: ['Too slow', 'Nice try', 'Im not on crack, I swear?']
+  Jay: ['Well, actually...', 'Um, fun fact!', 'Are you even listening?'],
+  Semih: ['One more game!', 'Easy lobby', 'Just five more minutes'],
+  Saleh: ['Love you really, mate', 'Stay cool', 'Watch this arc'],
+  Aurelian: ['Too slow', 'Nice try', 'Are you on a trackpad?']
 };
 let bits = [], shots = [], shake = 0;
 
